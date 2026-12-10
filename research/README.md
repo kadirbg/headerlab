@@ -1,8 +1,72 @@
 # research/
 
 Measurement code for a study of HTTP security headers and Content Security Policy
-(CSP) deployment on websites in Turkey: how widely the headers are used and whether
+(CSP) deployment on websites in Türkiye: how widely the headers are used and whether
 the CSP policies actually protect against script injection.
+
+## Türkçe özet
+
+Bu klasör, "Türkiye’deki web sitelerinde HTTP güvenlik başlıklarının ve içerik güvenlik
+politikası (CSP) uygulamalarının güncel durumunun ve etkinliğinin incelenmesi" başlıklı
+dönem projesinde kullanılan ölçüm kodunu ve ölçütleri içermektedir. Site listesi, ham
+taramalar ve sonuç dosyaları (`data/`, `output/`) depoya yüklenmemektedir.
+
+### Başlık ölçütleri (ölçüt seti v1, `criteria/headers-v1.ts`)
+
+| Gösterge | Ölçüt |
+| --- | --- |
+| HTTPS ile erişim | Ana sayfaya HTTPS üzerinden yanıt alınması |
+| HTTP isteğinin HTTPS’e yönlendirilmesi | `http://` isteğinin HTTPS adresine yönlendirilip sayfaya ulaşılması |
+| HSTS başlığı var | Başlığın kullanıcının yazdığı alan adının ilk HTTPS yanıtında bulunması |
+| HSTS max-age en az 6 ay (doğru yapılandırma) | `max-age` ≥ 15 768 000 saniye |
+| HSTS max-age en az 1 yıl ve includeSubDomains (önerilen yapılandırma) | `max-age` ≥ 31 536 000 saniye ve `includeSubDomains` |
+| X-Frame-Options DENY veya SAMEORIGIN | Başlığın tüm değerleri aynı ve `DENY` ya da `SAMEORIGIN` |
+| Tıklama korsanlığı koruması | X-Frame-Options doğru ya da CSP başlığında `*`, `https:` veya `http:` içermeyen `frame-ancestors` kuralı |
+| X-Content-Type-Options nosniff | Başlık değerinin `nosniff` olması |
+| Referrer-Policy güvenli değerde | Tarayıcının uyguladığı değerin `unsafe-url` ve `no-referrer-when-downgrade` dışında olması |
+
+Her başlık için kullanım (`_var`) ve doğru yapılandırma (`_dogru`) ayrı ayrı kodlanmaktadır.
+
+### CSP etkinlik sınıfları (`criteria/csp-v1.ts`)
+
+Kurallar sırayla uygulanmakta, ilk uyan kural sınıfı belirlemektedir.
+
+| Sınıf | Kural |
+| --- | --- |
+| Yok | Sitede CSP bulunmamaktadır |
+| Uygulanmıyor | Yalnızca `Content-Security-Policy-Report-Only` bulunmaktadır |
+| XSS kapsamı yok | Politikada `script-src` ve `default-src` kurallarının ikisi de yoktur |
+| Atlatılabilir | Aşağıdaki H1, H2, H3 ya da H4 hatalarından biri bulunmaktadır |
+| Etkili | Nonce ya da hash kullanılmakta, izin listesi yalnızca `'strict-dynamic'` ile birlikte bulunmakta, `object-src 'none'` ve `base-uri 'none'` ya da `'self'` tanımlıdır |
+| Kısmen etkili | Diğer tüm politikalar |
+
+### CSP yapılandırma hataları
+
+| Kod | Hata |
+| --- | --- |
+| H1 | `unsafe-inline` nonce ya da hash olmadan kullanılmış |
+| H2 | Joker karakter (`*`) ya da yalnızca şema (`https:` gibi) ile izin verilmiş |
+| H3 | `data:` kaynağına izin verilmiş |
+| H4 | Atlatma için kullanılabildiği bilinen alan adlarına izin verilmiş (Google CSP Evaluator’ın JSONP ve AngularJS listesi) |
+| H5 | `object-src` kısıtlanmamış |
+| H6 | `base-uri` kuralı tanımlanmamış |
+| H7 | `unsafe-eval` kullanılmış |
+| H8 | Yalnızca Report-Only politika gönderilmiş |
+| H9 | Betikleri sınırlayan `script-src` ya da `default-src` kuralı yok |
+
+`'strict-dynamic'` bulunan politikalarda tarayıcılar alan adı ve şema kaynaklarını dikkate
+almadığı için H2, H3 ve H4 uygulanmamaktadır.
+
+### Raporda kullanılan çıktılar
+
+Dönem projesi raporunda yalnızca site sayıları ve yüzdeler kullanılmıştır. `analysis/analyze.py`
+dosyasının ürettiği güven aralıkları, sektör farkı testleri, McNemar testi ve 2016
+karşılaştırması (`_2016` ile biten değişkenler) raporda kullanılmamıştır. CSP sınıflandırması,
+uygulanan CSP politikası bulunan 139 ana sayfanın tamamında Google CSP Evaluator ile, diğer
+başlıklar ise 30 sitelik bir doğrulama örnekleminde MDN HTTP Observatory ile karşılaştırılmıştır
+(`validation/`).
+
+## English
 
 The website (`src/`) and this folder share one CSP parser (`src/lib/csp-evaluator.ts`)
 and one list of known CSP bypass hosts (`src/lib/csp-bypass-hosts.ts`). Everything
@@ -58,7 +122,7 @@ Requires Node.js 22 or later (type stripping).
 ## Scanning
 
 Run on a machine with a Turkish internet connection (not a corporate network,
-not a cloud host): the study measures what a visitor in Turkey receives.
+not a cloud host): the study measures what a visitor in Türkiye receives.
 
 ```sh
 npm ci
@@ -116,7 +180,8 @@ pip install -r research/analysis/requirements.txt
 python3 research/analysis/analyze.py --main <main-merged.csv> --sub <sub-merged.csv> --out <dir>
 ```
 
-Writes CSV tables and a summary (`ozet.md`). A sensitivity section repeats the
+Writes CSV tables and a summary (`ozet.md`). The term project report uses only counts and
+percentages; the intervals, tests and 2016 comparison produced here are not used in it. A sensitivity section repeats the
 HSTS measures with HSTS read from the final response (MDN HTTP Observatory's
 rule; columns `hsts_son_*`, not part of criteria set v1) and tests the paired
 difference with an exact McNemar test. The Monte Carlo p-values use a
@@ -142,7 +207,7 @@ node --experimental-strip-types research/validation/observatory.ts --hosts list.
 python3 research/validation/compare_observatory.py --run-dir <run dir> --dest <dir>
 ```
 
-## Comparison with 2016
+## Comparison with 2016 (not used in the term project report)
 
 Variables ending in `_2016` reproduce the definitions of Kısa & Tatlı (2016),
 *Analysis of HTTP Security Headers in Turkey*, and of their SecurityHeaderChecker
