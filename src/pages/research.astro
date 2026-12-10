@@ -9,7 +9,7 @@ const description = 'What the HeaderLabResearch crawler does, how it behaves on 
   <article class="legal-page">
     <header class="page-header">
       <h1>Research Scanner</h1>
-      <p class="updated">Last updated: 10 December 2026</p>
+      <p class="updated">Last updated: 10 December 2026 · <a href="#turkce" lang="tr">Türkçe açıklama</a></p>
     </header>
 
     <p class="lede">
@@ -46,6 +46,46 @@ const description = 'What the HeaderLabResearch crawler does, how it behaves on 
       <h2>User agent</h2>
       <p>Requests identify themselves with a current Chrome user agent string followed by <code>HeaderLabResearch/1.0 (+https://headerlab.dev/research)</code>. The browser part is there because some firewalls reject unknown clients outright, which would hide the headers a real visitor receives.</p>
     </section>
+
+    <div id="turkce" lang="tr" class="lang-tr">
+      <h1>Araştırma Tarayıcısı</h1>
+      <p class="updated">Son güncelleme: 10 Aralık 2026</p>
+
+      <p class="lede">
+        Sunucu kayıtlarınızda <code>HeaderLabResearch/1.0</code> ifadesini gördüyseniz bu, Türkiye’deki popüler web sitelerinde HTTP güvenlik başlıklarını ölçen küçük ve dikkatli bir taramadır. Her siteye birkaç olağan sayfa isteği gönderir, yanıt başlıklarını okur ve devam eder. Hiçbir saldırı, form gönderimi ya da oturum açma yapılmaz.
+      </p>
+
+      <section>
+        <h2>Ne ölçülüyor</h2>
+        <p><code>Content-Security-Policy</code>, <code>Strict-Transport-Security</code>, <code>X-Frame-Options</code> ve <code>Referrer-Policy</code> gibi güvenlik başlıklarının ne kadar yaygın kullanıldığı ve kullanılan içerik güvenlik politikalarının (CSP) betik enjeksiyonuna karşı gerçekten koruma sağlayıp sağlamadığı ölçülmektedir.</p>
+      </section>
+
+      <section>
+        <h2>Sitenizde ne yapılıyor</h2>
+        <ul>
+          <li>Ana sayfanıza <code>http://</code> ve <code>https://</code> üzerinden birer <code>GET</code> isteği gönderilir, yönlendirmeler izlenir.</li>
+          <li>Ana sayfanızın bağlantı verdiği en fazla on alt alan adı için de aynısı yapılır.</li>
+          <li>Aynı siteye yapılan ardışık istekler arasında en az iki saniye beklenir ve aynı anda yalnızca birkaç site taranır.</li>
+          <li>Form, oturum açma, sorgu parametresi ya da zafiyet testi kullanılmaz, bu sayfaların ötesinde gezinme yapılmaz.</li>
+        </ul>
+        <p>Kaynak kodun tamamı <a href="https://github.com/kadirbg/headerlab/tree/main/research">depomuzda</a> herkese açıktır.</p>
+      </section>
+
+      <section>
+        <h2>Ne saklanıyor ve nasıl raporlanıyor</h2>
+        <p>Tarayıcı yanıt başlıklarını, yönlendirme zincirini ve sayfanın SHA-256 özetini saklar, sayfa içeriğinin kendisi saklanmaz. Sonuçlar sektör düzeyinde toplu olarak raporlanır. Hiçbir yayında tek tek siteler adlandırılmaz ve zayıf yapılandırmalar ayrıca öne çıkarılmaz.</p>
+      </section>
+
+      <section>
+        <h2>Taramadan çıkarılma</h2>
+        <p>Alan adınızın şimdiki ve sonraki taramalardan çıkarılması için alan adınızı <a href="mailto:hello@headerlab.dev">hello@headerlab.dev</a> adresine yazın. Alan adınız tarama listesinden çıkarılır ve onunla ilgili saklanan veriler silinir.</p>
+      </section>
+
+      <section>
+        <h2>Kullanıcı aracısı</h2>
+        <p>İstekler, güncel bir Chrome kullanıcı aracısı ifadesinin sonuna <code>HeaderLabResearch/1.0 (+https://headerlab.dev/research)</code> eklenerek kendini tanıtır. Tarayıcı kısmı, bazı güvenlik duvarları tanımadıkları istemcileri doğrudan reddettiği ve bu durumda gerçek bir ziyaretçinin aldığı başlıklar görülemeyeceği için eklenmiştir.</p>
+      </section>
+    </div>
   </article>
 </Layout>
 
@@ -112,11 +152,18 @@ const description = 'What the HeaderLabResearch crawler does, how it behaves on 
   }
 
   .legal-page a {
-    color: var(--color-link, #2563eb);
+    color: var(--accent, #38bdf8);
     text-decoration: underline;
   }
 
   .legal-page a:hover {
+    color: var(--accent-bright, #7dd3fc);
     text-decoration: none;
+  }
+
+  .legal-page .lang-tr {
+    margin-top: 4rem;
+    padding-top: 2rem;
+    border-top: 2px solid var(--border, #1f2937);
   }
 </style>
