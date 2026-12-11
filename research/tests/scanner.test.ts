@@ -15,7 +15,7 @@ import type { AddressInfo } from 'node:net';
 import { fetchChain, decodeBody, CookieJar, type FetchOptions } from '../scanner/http.ts';
 import { extractMetaCsp, extractLinkHosts, selectSubdomains, parseAttributes } from '../scanner/html.ts';
 import { parseCsv, toCsv } from '../scanner/csv.ts';
-import { accessClass, outsideDomain, mergeRuns, classify } from '../scanner/classify.ts';
+import { accessClass, outsideDomain, mergeRuns, classify, CHALLENGE_BODIES } from '../scanner/classify.ts';
 import type { ScanRecord } from '../scanner/scan.ts';
 
 const opts: FetchOptions = { userAgent: 'test', timeoutMs: 1500, maxBodyBytes: 64 * 1024 };
@@ -351,4 +351,60 @@ test('classify: ISP filter page, and TLS failure at the filter address, are iss_
   assert.equal(rows.find(r => r.alan_adi === 'a.com')!.erisim, 'iss_filtresi');
   assert.equal(rows.find(r => r.alan_adi === 'b.com')!.erisim, 'iss_filtresi');
   assert.equal(rows.find(r => r.alan_adi === 'c.com')!.erisim, 'ok');
+});
+
+const one = (recs: ScanRecord[]) => classify(recs, new Map()).main[0];
+
+test('classify: a redirect to https:// counts even if the HTTPS page then fails (C9)', () => {
+  const r = one([
+    rec({ scheme: 'http', error: 'EPROTO', hops: [hop('http://ornek.com.tr/', 302, [['Location', 'https://ornek.com.tr/']]), { ...hop('https://ornek.com.tr/', 0), status: null, error: 'EPROTO' }] as never }),
+    rec({ scheme: 'https', hops: [hop('https://ornek.com.tr/', 200)], finalUrl: 'https://ornek.com.tr/', finalStatus: 200 }),
+  ]);
+  assert.equal(r.erisim, 'ok');
+  assert.equal(r.http_https_yonlenir, true);
+});
+
+test('classify: http:// that stays on http:// is not redirected (C9)', () => {
+  const r = one([
+    rec({ scheme: 'http', hops: [hop('http://ornek.com.tr/', 200)], finalUrl: 'http://ornek.com.tr/', finalStatus: 200 }),
+    rec({ scheme: 'https', hops: [hop('https://ornek.com.tr/', 200)], finalUrl: 'https://ornek.com.tr/', finalStatus: 200 }),
+  ]);
+  assert.equal(r.http_https_yonlenir, false);
+});
+
+test('classify: resolver failure on http:// only leaves the redirect unmeasured (C9)', () => {
+  const r = one([
+    rec({ scheme: 'http', error: 'ENOTFOUND', hops: [{ ...hop('http://ornek.com.tr/', 0), status: null, error: 'ENOTFOUND' }] as never }),
+    rec({ scheme: 'https', hops: [hop('https://ornek.com.tr/', 200)], finalUrl: 'https://ornek.com.tr/', finalStatus: 200 }),
+  ]);
+  assert.equal(r.erisim, 'ok');
+  assert.equal(r.http_https_yonlenir, '');
+});
+
+test('classify: expired or mismatched certificate is not HTTPS access, an incomplete chain is (C10)', () => {
+  const bad = (err: string) => ({ ...hop('https://ornek.com.tr/', 200), tls: { protocol: 'TLSv1.2', cipher: 'x', verified: false, verifyError: err } });
+  const site = (err: string) => one([
+    rec({ scheme: 'http', hops: [hop('http://ornek.com.tr/', 200)], finalUrl: 'http://ornek.com.tr/', finalStatus: 200 }),
+    rec({ scheme: 'https', hops: [bad(err)], finalUrl: 'https://ornek.com.tr/', finalStatus: 200 }),
+  ]);
+  assert.equal(site('CERT_HAS_EXPIRED').https_erisilir, false);
+  assert.equal(site('CERT_HAS_EXPIRED').son_url, 'http://ornek.com.tr/');
+  assert.equal(site('ERR_TLS_CERT_ALTNAME_INVALID').https_erisilir, false);
+  assert.equal(site('UNABLE_TO_VERIFY_LEAF_SIGNATURE').https_erisilir, true);
+});
+
+test('classify: self-signed certificate on https:// is a filter server (C11)', () => {
+  const r = one([
+    rec({ scheme: 'http', hops: [hop('http://ornek.com.tr/', 200)], finalUrl: 'http://ornek.com.tr/', finalStatus: 200 }),
+    rec({ scheme: 'https', error: 'TIMEOUT', hops: [{ ...hop('https://ornek.com.tr/', 0), status: null, error: 'TIMEOUT', tls: { protocol: null, cipher: null, verified: false, verifyError: 'DEPTH_ZERO_SELF_SIGNED_CERT' } }] as never }),
+  ]);
+  assert.equal(r.erisim, 'iss_filtresi');
+});
+
+test('classify: a listed challenge body is "engellendi", not a page (C12)', () => {
+  const r = one([
+    rec({ scheme: 'http', hops: [hop('http://ornek.com.tr/', 200)], finalUrl: 'http://ornek.com.tr/', finalStatus: 200, body: { sha256: [...CHALLENGE_BODIES][0], bytes: 209, truncated: false, contentType: 'text/html', decodeError: null } as never }),
+    rec({ scheme: 'https', error: 'TIMEOUT', hops: [{ ...hop('https://ornek.com.tr/', 0), status: null, error: 'TIMEOUT' }] as never }),
+  ]);
+  assert.equal(r.erisim, 'engellendi');
 });
