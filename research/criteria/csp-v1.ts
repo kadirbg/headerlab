@@ -75,6 +75,16 @@ export interface CspResult {
   enforcedFrom: 'header' | 'meta' | 'both' | null;
 }
 
+/**
+ * C13: a header value that starts with the header name ("Content-Security-Policy:
+ * …") is parsed as the browser parses it. The website's parser strips that
+ * prefix because people paste whole header lines; a browser does not, so the
+ * first directive gets an invalid name and is ignored.
+ */
+export function parsePolicyList(value: string): ParsedCSP[] {
+  return /^\s*content-security-policy(-report-only)?\s*:/i.test(value) ? parseCSPList(`x-invalid ${value.trim()}`) : parseCSPList(value);
+}
+
 const RANK: Record<CspClass, number> = {
   yok: 0,
   uygulanmiyor: 1,
@@ -151,7 +161,7 @@ export function classifyCsp(inputs: CspInput[]): CspResult {
 
   for (const input of inputs) {
     if (input.source === 'meta' && input.reportOnly) continue;
-    for (const p of parseCSPList(input.value)) {
+    for (const p of parsePolicyList(input.value)) {
       if (p.directives.size === 0) continue;
       const { cls, flags } = classifyPolicy(p);
       policies.push({ raw: p.raw, source: input.source, reportOnly: input.reportOnly, cls, flags });

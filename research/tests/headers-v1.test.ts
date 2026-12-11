@@ -160,3 +160,13 @@ test('2016: Secure was detected by substring, which can over-count', () => {
   assert.equal(r.cerez_tum_secure, false);
   assert.equal(r.httponly_2016, true);
 });
+
+test('CSP value that repeats the header name: first directive ignored, as browsers do (C13)', () => {
+  const r = run({ 'content-security-policy': ["Content-Security-Policy: frame-ancestors 'self'"] });
+  assert.equal(r.frame_ancestors_korur, false);
+  assert.equal(r.csp_var, true);
+  const ok = run({ 'content-security-policy': ["frame-ancestors 'self'"] });
+  assert.equal(ok.frame_ancestors_korur, true);
+  const later = run({ 'content-security-policy': ["Content-Security-Policy: default-src 'self'; frame-ancestors 'none'"] });
+  assert.equal(later.frame_ancestors_korur, true);
+});

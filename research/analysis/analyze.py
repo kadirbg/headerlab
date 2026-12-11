@@ -19,6 +19,7 @@ Methods
 
 import argparse
 import math
+from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 
 import numpy as np
@@ -137,11 +138,17 @@ def rate(df: pd.DataFrame, col: str, filt: str | None) -> tuple[int, int]:
     return int(v.sum()), int(len(v))
 
 
+def pct1(x) -> str:
+    """One decimal, halves rounded up (31.25 -> 31.3), as percentages are reported."""
+    d = x if isinstance(x, Decimal) else Decimal(repr(x))
+    return str(d.quantize(Decimal('0.1'), rounding=ROUND_HALF_UP))
+
+
 def fmt_pct(k: int, n: int) -> str:
     if n == 0:
         return '–'
     lo, hi = wilson(k, n)
-    return f'{100 * k / n:.1f} [{100 * lo:.1f}–{100 * hi:.1f}]'
+    return f'{pct1(Decimal(100 * k) / Decimal(n))} [{pct1(100 * lo)}–{pct1(100 * hi)}]'
 
 
 def main() -> None:

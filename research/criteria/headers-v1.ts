@@ -12,8 +12,7 @@
 // their SecurityHeaderChecker tool, so that 2016 and 2026 rates are computed
 // the same way. They are NOT the project's own measure of correctness.
 
-import { parseCSPList } from '../../src/lib/csp-evaluator.ts';
-import { classifyCsp, type CspInput, type CspResult } from './csp-v1.ts';
+import { classifyCsp, parsePolicyList, type CspInput, type CspResult } from './csp-v1.ts';
 
 /** 6 months in seconds (182.5 days), the threshold used by MDN HTTP Observatory. */
 export const HSTS_MIN_DOGRU = 15_768_000;
@@ -153,7 +152,7 @@ function frameAncestorsProtects(headers: HeaderMap): boolean {
   // Only enforced CSP headers count: frame-ancestors is ignored in <meta>
   // and in Report-Only policies.
   for (const value of headers['content-security-policy'] ?? []) {
-    for (const p of parseCSPList(value)) {
+    for (const p of parsePolicyList(value)) {
       const fa = p.directives.get('frame-ancestors');
       if (!fa || fa.length === 0) continue;
       if (fa.some(s => s === '*' || s === 'https:' || s === 'http:')) continue;

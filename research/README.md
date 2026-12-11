@@ -15,8 +15,8 @@ taramalar ve sonuç dosyaları (`data/`, `output/`) depoya yüklenmemektedir.
 
 | Gösterge | Ölçüt |
 | --- | --- |
-| HTTPS ile erişim | Ana sayfaya HTTPS üzerinden yanıt alınması |
-| HTTP isteğinin HTTPS’e yönlendirilmesi | `http://` isteğinin HTTPS adresine yönlendirilip sayfaya ulaşılması |
+| HTTPS ile erişim | Ana sayfaya HTTPS üzerinden geçerli sertifikayla yanıt alınması |
+| HTTP isteğinin HTTPS’e yönlendirilmesi | `http://` isteğinin bir `https://` adresine yönlendirilmesi |
 | HSTS başlığı var | Başlığın kullanıcının yazdığı alan adının ilk HTTPS yanıtında bulunması |
 | HSTS max-age en az 6 ay (doğru yapılandırma) | `max-age` ≥ 15 768 000 saniye |
 | HSTS max-age en az 1 yıl ve includeSubDomains (önerilen yapılandırma) | `max-age` ≥ 31 536 000 saniye ve `includeSubDomains` |
@@ -110,6 +110,12 @@ The study reports these rule-based classes, **not** HeaderLab's A–F grade.
 | 2026-10-25 | C8: access class `iss_filtresi` when the ISP answered with its filter page, or a request connected to the address that served it; not coded | Main run: the scanning line's ISP filters some sites |
 | 2026-10-25 | Sites whose result could change under C6–C8 are measured once more (`ana-1c`), merged after `ana-1b` | Apply C6–C8 to the affected sites only |
 | 2026-10-25 | Scanner sends Chrome's navigation request headers (`Sec-Fetch-*`, `Upgrade-Insecure-Requests`); the User-Agent still names the scanner | Measure what a visitor receives |
+| 2026-12-11 | C9: `http_https_yonlenir` is true when the `http://` request is redirected to an `https://` address; whether that HTTPS page then loads is `https_erisilir`. Left empty (not measured) when only the `http://` request failed name resolution | Review of the main run: six sites redirected to HTTPS but the HTTPS hop failed during the chain while a direct HTTPS request a few seconds later succeeded (MDN HTTP Observatory agrees for the one in the validation sample); two sites fell in the resolver-failure window of C5 |
+| 2026-12-11 | C10: a response whose certificate a browser rejects (expired, self-signed, wrong name) is not a received page; an incomplete chain still is, because browsers fetch the missing intermediate | Review: an expired certificate led to a hosting panel login page being coded as a site's HTTPS home page; one site redirected to an unrelated domain through a host with a mismatched certificate |
+| 2026-12-11 | C11: a self-signed certificate on a site's `https://` request marks the site `iss_filtresi` | Review: one site answered with a self-signed certificate on HTTPS and an access-ban page on HTTP; the ban page had been coded as the site |
+| 2026-12-11 | C12: bot challenge pages answered with status 200 are listed by body SHA-256 (`CHALLENGE_BODIES`) and treated as `engellendi`; each listed page was checked by content or by the challenge's fixed template (see the comments in `classify.ts`) | Review: three sites and six subdomains had been coded from a script challenge (a DDoS protection page, an Akamai Bot Manager interstitial, an F5 bot defence page) instead of the site's page |
+| 2026-12-11 | C13: a CSP value that begins with the header name is parsed as browsers parse it (the first directive is ignored) | Review: two pages sent `Content-Security-Policy: frame-ancestors …` as the value; the shared parser stripped the prefix and counted a protection browsers do not apply |
+| 2026-12-11 | Percentages are rounded half up (31.25 → 31.3) | Review: Python's default formatting rounded exact halves to even |
 
 ## Running the tests
 

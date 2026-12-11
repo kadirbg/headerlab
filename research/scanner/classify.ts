@@ -27,8 +27,70 @@ export function headerMap(pairs: [string, string][]): HeaderMap {
   return m;
 }
 
+/**
+ * C10: certificate errors a browser does not let the visitor past. An
+ * incomplete chain is not one of them: browsers fetch the missing
+ * intermediate, so such responses still count as received.
+ */
+const CHAIN_INCOMPLETE = new Set(['UNABLE_TO_VERIFY_LEAF_SIGNATURE', 'UNABLE_TO_GET_ISSUER_CERT_LOCALLY']);
+const tlsRejected = (r: ScanRecord) => r.hops.some(h => !!h.tls && !h.tls.verified && !CHAIN_INCOMPLETE.has(h.tls.verifyError ?? ''));
+
+/**
+ * C12: bot challenge pages answered with status 200, identified by content
+ * (SHA-256 of the body). They carry the protection service's response, not the
+ * site's, so they are treated like the challenges of C3.
+ */
+export const CHALLENGE_BODIES = new Set<string>([
+  // Script that sends the browser to a generated path on the same http:// origin;
+  // same response headers in both runs (ana-1: 209 bytes, tekrar-1: 177 bytes).
+  'c58aac3520957bd9d22f4ef64f422414c9e48909fe99d9300dfc19ae5b13e947',
+  'ba39625e39b95fce13b11544e266ce7b4905ce63df2ad8648afa19070076cd2f',
+  // Akamai Bot Manager interstitial (meta refresh to ?bm-verify=…; ak_bmsc cookie,
+  // no-store). Content checked 2026-12-11 with the scan's request headers.
+  '48f7a1bc1720efd47d94cb0c6cf6ad9c3f41cc778a808e7864f5346266ebca9f',
+  '5bee806ce7b15436866556b382f33057dc404c1541bc6d95a37a3e49d6eeeff4',
+  '550f56de951bb6f09d2a29843bea601befe3ccb34089a1d3275334bc23bc928a',
+  '9a0f72a6a0cf9b9b09980ba3b51f2c914988e8d5e874ec187338764bcfc4b95c',
+  // F5 bot defence challenge (Pragma/Expires/CacheControl meta tags, TS…029/TS…027
+  // cookies). Content checked 2026-12-11 with the scan's request headers.
+  '99e108ddab84b1e16910ea55f3c0ef47cb3498f17555491f585c46e53b1ea704',
+  '7a5b3bfc222ddf3c6a887ce4cc44b62856872bd4b49826cf31ea0e7aa97f84f1',
+  // The same F5 challenge on subdomains: TS…029 ×2, TS…078 and TS…027 cookies,
+  // a new body on every request, and the same size on every subdomain of a
+  // domain within a run (5604, 6015, 6177 bytes), which a site page would not have.
+  '9da426e5e1165defc0eaffffd07dc4328c164149999c6fb06000594f1b76f540',
+  '2b52ac31e41b1535d17dc16542b2bc5b47133602d63aa9ba827eba45b927f4b2',
+  'dbdcbe8073bf6d4344cfc35d2d35b0e78f5b1323816fd868db888a934c0e426f',
+  'a183bbce5d02cc2abed8194b780b344f56a49ebe0d0a887d8a092cf9251c7b95',
+  'f9c621f9698ca62bb3b74eebd505d9762acf3348c062d4897e395f5ea398a9a6',
+  '3055ab5cf3e89e29d17da196171df933c026066983e400dfd340c86cace82c6b',
+  '7f3496847f81aa63913e3467f44018dec15fdf6d5f151e2eaab58fd6393ab3d6',
+  '00e72c1742cbd9f455d283273857e800a1a344cfd8c0341046d7efc372fb808d',
+  '4e42abea3ef08b918385c81583410923c2e7ef2346f1c9661cf82a8aa48a7a13',
+  'bfeb1707fb1d009e4318ad134b51b57dab872e6a06da21bb320a4bcbc32d08e3',
+  '216e8b25c2ae92ea61a93fbc2df0fc6d2bc5c1a2145fdcb565de76fee48dec7f',
+  'ec580c2e69c0156b90129db55c54c00fe2c70c80f6f916404d09ec108b7cdc9c',
+  '87da41fdf11f9254b141509dbeec06d9a6255997bcdff92b5dce6f0f984298ec',
+  '53fc443385410051e7e741b4463b267a876ea7218b4c10e4288933e7ea9c43f0',
+]);
+const isChallenge = (r: ScanRecord) => !!r.body && CHALLENGE_BODIES.has(r.body.sha256);
+
 const reached = (r: ScanRecord | undefined): r is ScanRecord =>
-  !!r && !r.error && r.finalStatus !== null && r.finalStatus >= 200 && r.finalStatus < 300;
+  !!r && !r.error && r.finalStatus !== null && r.finalStatus >= 200 && r.finalStatus < 300 && !tlsRejected(r) && !isChallenge(r);
+
+/**
+ * C9: the http:// request is redirected to an https:// address. Whether that
+ * HTTPS page then loads is measured by https_erisilir. Undefined (not
+ * measured) when the http:// request failed name resolution while the
+ * https:// request to the same host resolved: a resolver failure of the
+ * scanning line, not an answer of the site.
+ */
+export function redirectsToHttps(http: ScanRecord | undefined, https: ScanRecord | undefined): boolean | undefined {
+  if (!http) return undefined;
+  if (http.hops.some(h => h.url.startsWith('https:'))) return true;
+  if (http.error === 'ENOTFOUND' && https && https.error !== 'ENOTFOUND' && https.hops.some(h => h.status !== null)) return undefined;
+  return false;
+}
 
 export interface Row extends Record<string, unknown> {}
 
@@ -132,8 +194,14 @@ export function filterAddresses(records: ScanRecord[]): Set<string> {
   return ips;
 }
 
+/**
+ * C11: a self-signed certificate on a site's https:// request means the
+ * connection reached a filter server (the access-ban page), not the site.
+ */
+const FILTER_TLS_ERRORS = new Set(['DEPTH_ZERO_SELF_SIGNED_CERT']);
+
 export const ispFiltered = (recs: (ScanRecord | undefined)[], ips: Set<string>) =>
-  recs.some(r => r?.hops.some(h => ISP_FILTER_HOSTS.has(hostOf(h.url)) || (!!h.ip && ips.has(h.ip))));
+  recs.some(r => r?.hops.some(h => ISP_FILTER_HOSTS.has(hostOf(h.url)) || (!!h.ip && ips.has(h.ip)) || FILTER_TLS_ERRORS.has(h.tls?.verifyError ?? '')));
 
 export function accessClass(recs: (ScanRecord | undefined)[]): 'ok' | 'engellendi' | 'ulasilamadi' | 'hata' {
   const rs = recs.filter((r): r is ScanRecord => !!r);
@@ -142,7 +210,7 @@ export function accessClass(recs: (ScanRecord | undefined)[]): 'ok' | 'engellend
   if (!answered.length) return 'ulasilamadi';
   const blocked = answered.some(r => {
     const last = [...r.hops].reverse().find(h => h.status !== null)!;
-    return BLOCK_STATUSES.has(last.status!) || last.headers.some(([k]) => k.toLowerCase() === 'cf-mitigated');
+    return BLOCK_STATUSES.has(last.status!) || last.headers.some(([k]) => k.toLowerCase() === 'cf-mitigated') || isChallenge(r);
   });
   return blocked ? 'engellendi' : 'hata';
 }
@@ -174,7 +242,7 @@ export function classify(records: ScanRecord[], sample: Map<string, Record<strin
       // HTTPS works if https:// loaded, or the http:// chain ended on an HTTPS page
       // (a bot challenge on one request must not count as "no HTTPS").
       https_erisilir: reached(https) || (!!page && page.finalUrl!.startsWith('https:')),
-      http_https_yonlenir: !!http?.finalUrl?.startsWith('https:') && reached(http),
+      http_https_yonlenir: redirectsToHttps(http, https) ?? '',
       tls_dogrulanmadi: tlsUnverified([http, https].filter(Boolean) as ScanRecord[]),
       alt_alan_sayisi: (page?.selectedSubdomains ?? []).length,
       www_yedek: mainHost !== domain,
