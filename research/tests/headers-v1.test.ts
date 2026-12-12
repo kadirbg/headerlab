@@ -1,4 +1,4 @@
-// Criteria set v1 — header validity and 2016 comparability tests.
+// Criteria set v1 — header validity tests.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -136,29 +136,15 @@ test('CSP: header, Report-Only and meta reach the classifier', () => {
   assert.equal(run({}, undefined, ["script-src 'self' 'unsafe-inline'"]).csp.cls, 'atlatilabilir');
 });
 
-test('csp_baslik_var counts only the enforced header (as in 2016)', () => {
+test('csp_var also counts a Report-Only policy', () => {
   const ro = run({ 'content-security-policy-report-only': ["script-src 'self'"] });
   assert.equal(ro.csp_var, true);
-  assert.equal(ro.csp_baslik_var, false);
 });
 
-// ---------- 2016 comparability ----------
-
-test('2016: any Set-Cookie counts as "a security header"', () => {
-  const r = run({ 'set-cookie': ['a=1'] });
-  assert.equal(r.hic_baslik_yok_2016, false);
-});
-
-test('2016: no listed header at all', () => {
-  assert.equal(run({ 'referrer-policy': ['no-referrer'] }).hic_baslik_yok_2016, true);
-});
-
-test('2016: Secure was detected by substring, which can over-count', () => {
-  // A cookie whose value contains "secure" but has no Secure attribute.
+test('cookies: "secure" inside a cookie value is not the Secure attribute', () => {
   const r = run({ 'set-cookie': ['mode=secure_login; HttpOnly'] });
-  assert.equal(r.secure_2016, true);
   assert.equal(r.cerez_tum_secure, false);
-  assert.equal(r.httponly_2016, true);
+  assert.equal(r.cerez_tum_httponly, true);
 });
 
 test('CSP value that repeats the header name: first directive ignored, as browsers do (C13)', () => {

@@ -1,5 +1,4 @@
-// Criteria set v1 (ölçüt seti v1) — header validity rules and variables for
-// the comparison with 2016.
+// Criteria set v1 (ölçüt seti v1) — header validity rules.
 //
 // Every header is coded with two variables: `_var` (present in the response)
 // and `_dogru` (the value actually protects). Decisions K4 and K6 apply:
@@ -7,10 +6,6 @@
 //       is reported separately as "güçlü".
 //   K6  Cookies are reported at site level ("all cookies Secure"), with
 //       cookie-level detail kept in the raw data.
-//
-// The *_2016 variables reproduce the definitions of Kısa & Tatlı (2016) and
-// their SecurityHeaderChecker tool, so that 2016 and 2026 rates are computed
-// the same way. They are NOT the project's own measure of correctness.
 
 import { classifyCsp, parsePolicyList, type CspInput, type CspResult } from './csp-v1.ts';
 
@@ -79,15 +74,6 @@ export interface HeaderResult {
   csp: CspResult;
   /** Any CSP: enforced header, Report-Only header or meta tag. */
   csp_var: boolean;
-  /** Enforced Content-Security-Policy response header (what 2016 counted). */
-  csp_baslik_var: boolean;
-
-  /** Kısa & Tatlı (2016): none of the ten headers their tool looked for, Set-Cookie included. */
-  hic_baslik_yok_2016: boolean;
-  /** 2016 tool: any Set-Cookie text contains "httponly". */
-  httponly_2016: boolean;
-  /** 2016 tool: any Set-Cookie text contains "secure" (substring match, as in 2016). */
-  secure_2016: boolean;
 }
 
 const first = (h: HeaderMap, name: string): string | undefined => {
@@ -162,19 +148,6 @@ function frameAncestorsProtects(headers: HeaderMap): boolean {
   return false;
 }
 
-const HEADERS_2016 = [
-  'content-security-policy',
-  'x-xss-protection',
-  'x-frame-options',
-  'strict-transport-security',
-  'set-cookie',
-  'x-content-type-options',
-  'x-download-options',
-  'x-permitted-cross-domain-policies',
-  'public-key-pins',
-  'public-key-pins-report-only',
-];
-
 export function evaluateHeadersV1(input: HeaderInput): HeaderResult {
   const h = input.headers;
   const https = new URL(input.url).protocol === 'https:';
@@ -206,8 +179,6 @@ export function evaluateHeadersV1(input: HeaderInput): HeaderResult {
     ...(input.metaCsp ?? []).map(value => ({ value, source: 'meta' as const, reportOnly: false })),
   ];
   const csp = classifyCsp(cspInputs);
-
-  const cookieText = cookieHeaders.join(', ').toLowerCase();
 
   return {
     https,
@@ -249,10 +220,5 @@ export function evaluateHeadersV1(input: HeaderInput): HeaderResult {
 
     csp,
     csp_var: csp.cls !== 'yok',
-    csp_baslik_var: has(h, 'content-security-policy'),
-
-    hic_baslik_yok_2016: !HEADERS_2016.some(name => has(h, name)),
-    httponly_2016: cookieText.includes('httponly'),
-    secure_2016: cookieText.includes('secure'),
   };
 }

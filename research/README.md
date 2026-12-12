@@ -60,8 +60,8 @@ almadığı için H2, H3 ve H4 uygulanmamaktadır.
 ### Raporda kullanılan çıktılar
 
 Dönem projesi raporunda yalnızca site sayıları ve yüzdeler kullanılmıştır. `analysis/analyze.py`
-dosyasının ürettiği güven aralıkları, sektör farkı testleri, McNemar testi ve 2016
-karşılaştırması (`_2016` ile biten değişkenler) raporda kullanılmamıştır. CSP sınıflandırması,
+dosyasının ürettiği güven aralıkları, sektör farkı testleri ve McNemar testi raporda
+kullanılmamıştır. CSP sınıflandırması,
 uygulanan CSP politikası bulunan 139 ana sayfanın tamamında Google CSP Evaluator ile, diğer
 başlıklar ise 30 sitelik bir doğrulama örnekleminde MDN HTTP Observatory ile karşılaştırılmıştır
 (`validation/`).
@@ -93,6 +93,7 @@ uygulamaktadır. Sonraki her değişiklik tarihi ve gerekçesiyle aşağıda lis
 | 2026-12-11 | C12: 200 durum koduyla dönen bot doğrulama sayfaları gövdelerinin SHA-256 özetiyle listelenir (`CHALLENGE_BODIES`) ve `engellendi` sayılır. Listedeki her sayfa içeriğine ya da doğrulama sayfasının sabit şablonuna bakılarak kontrol edilmiştir (`classify.ts` içindeki açıklamalar) | Gözden geçirme. Üç site ve altı alt alan adı, sitenin sayfası yerine bir betik doğrulama sayfasından kodlanmıştı (bir DDoS koruma sayfası, bir Akamai Bot Manager ara sayfası, bir F5 bot koruma sayfası) |
 | 2026-12-11 | C13: Başlık adıyla başlayan CSP değeri tarayıcıların ayrıştırdığı gibi ayrıştırılır (ilk kural yok sayılır) | Gözden geçirme. İki sayfa değer olarak `Content-Security-Policy: frame-ancestors …` gönderiyordu. Ortak ayrıştırıcı bu öneki kaldırıp tarayıcıların uygulamadığı bir korumayı saymıştı |
 | 2026-12-11 | Yüzdeler yarımlarda yukarı yuvarlanır (31,25 → 31,3) | Gözden geçirme. Python’un varsayılan biçimlendirmesi tam yarımları çift sayıya yuvarlıyordu |
+| 2026-12-12 | Raporda kullanılmayan dört karşılaştırma değişkeni ve bunlara dayanan karşılaştırma analizi kaldırıldı. Tekrar ölçüm uyumu bu nedenle 13 yerine 12 gösterge üzerinden hesaplanır | Bu değişkenler çalışmanın kendi ölçütleri değildi. Diğer bütün göstergelerin değerleri değişmedi |
 
 ## English
 
@@ -105,14 +106,14 @@ else here is research-only and is not deployed.
 | Path | What it is |
 | --- | --- |
 | `criteria/csp-v1.ts` | CSP effectiveness classes and error flags H1–H9 |
-| `criteria/headers-v1.ts` | Header validity rules, cookie variables, 2016-compatible variables |
+| `criteria/headers-v1.ts` | Header validity rules and cookie variables |
 | `tests/` | Unit tests. `csp-v1.test.ts` starts with the reference examples of criteria set v1 |
 | `scanner/scan.ts` | Bulk scanner: raw redirect chains and headers → `scan.jsonl` |
 | `scanner/classify.ts` | `scan.jsonl` → `main.csv` / `sub.csv`, coded with criteria set v1 |
 | `scanner/seal.ts` | RFC 3161 timestamp for `scan.jsonl` (no openssl needed) |
 | `validation/` | Comparison with MDN HTTP Observatory and Google CSP Evaluator (own `package.json`) |
 | `analysis/retest.py` | Test-retest agreement between a re-measured subsample and the main results |
-| `analysis/analyze.py` | Rates with Wilson intervals, sector tests, comparison with 2016 (Python; `analysis/requirements.txt`) |
+| `analysis/analyze.py` | Rates with Wilson intervals and sector tests (Python; `analysis/requirements.txt`) |
 | `data/`, `output/` | Site lists, raw scans and results. **Git-ignored; never committed** |
 
 ## Criteria version
@@ -144,6 +145,7 @@ The study reports these rule-based classes, **not** HeaderLab's A–F grade.
 | 2026-12-11 | C12: bot challenge pages answered with status 200 are listed by body SHA-256 (`CHALLENGE_BODIES`) and treated as `engellendi`; each listed page was checked by content or by the challenge's fixed template (see the comments in `classify.ts`) | Review: three sites and six subdomains had been coded from a script challenge (a DDoS protection page, an Akamai Bot Manager interstitial, an F5 bot defence page) instead of the site's page |
 | 2026-12-11 | C13: a CSP value that begins with the header name is parsed as browsers parse it (the first directive is ignored) | Review: two pages sent `Content-Security-Policy: frame-ancestors …` as the value; the shared parser stripped the prefix and counted a protection browsers do not apply |
 | 2026-12-11 | Percentages are rounded half up (31.25 → 31.3) | Review: Python's default formatting rounded exact halves to even |
+| 2026-12-12 | Four comparison variables not used in the report, and the comparison analysis based on them, were removed. Test-retest agreement is therefore computed over 12 measures instead of 13 | These variables were not the study's own criteria. The values of all other measures are unchanged |
 
 ## Running the tests
 
@@ -215,7 +217,7 @@ python3 research/analysis/analyze.py --main <main-merged.csv> --sub <sub-merged.
 ```
 
 Writes CSV tables and a summary (`ozet.md`). The term project report uses only counts and
-percentages; the intervals, tests and 2016 comparison produced here are not used in it. A sensitivity section repeats the
+percentages; the intervals and tests produced here are not used in it. A sensitivity section repeats the
 HSTS measures with HSTS read from the final response (MDN HTTP Observatory's
 rule; columns `hsts_son_*`, not part of criteria set v1) and tests the paired
 difference with an exact McNemar test. The Monte Carlo p-values use a
@@ -240,13 +242,6 @@ node --experimental-strip-types research/validation/csp-evaluator.ts --out <outp
 node --experimental-strip-types research/validation/observatory.ts --hosts list.txt --dest <run dir> --ua "<User-Agent>"
 python3 research/validation/compare_observatory.py --run-dir <run dir> --dest <dir>
 ```
-
-## Comparison with 2016 (not used in the term project report)
-
-Variables ending in `_2016` reproduce the definitions of Kısa & Tatlı (2016),
-*Analysis of HTTP Security Headers in Turkey*, and of their SecurityHeaderChecker
-tool, so that 2016 and current rates are computed the same way. They are not this
-study's own measure of correctness; see the comments in `criteria/headers-v1.ts`.
 
 ## Third-party data
 
