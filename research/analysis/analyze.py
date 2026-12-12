@@ -11,10 +11,6 @@ Methods
   p-value by Monte Carlo (fixed margins, 20 000 draws, fixed seed) because
   several sectors are small; effect size Cramer's V; Holm correction across
   the metrics tested.
-- Comparison with Kisa & Tatli (2016): two-proportion z-test against the
-  published rate and denominator, Holm correction across comparisons. Rates
-  are computed with the *_2016 variables, which reproduce that study's
-  definitions.
 """
 
 import argparse
@@ -50,23 +46,10 @@ MAIN_METRICS = {
     'cerez_tum_secure': ('Çerezlerin tümü Secure', 'cerez_var'),
     'cerez_tum_httponly': ('Çerezlerin tümü HttpOnly', 'cerez_var'),
     'cerez_tum_samesite': ('Çerezlerin tümü SameSite', 'cerez_var'),
-    'hic_baslik_yok_2016': ('Hiç güvenlik başlığı yok (2016 tanımı)', None),
 }
 
 CSP_ORDER = ['yok', 'uygulanmiyor', 'xss_kapsami_yok', 'atlatilabilir', 'kismen_etkili', 'etkili']
 FLAGS = [f'H{i}' for i in range(1, 10)]
-
-# Kisa & Tatli (2016). n is the published denominator; k is the published count,
-# or round(rate * n) where only a percentage was published (approx=True).
-BASE_2016 = [
-    # key, label, our layer, our column, k, n, approx
-    ('csp', 'CSP başlığı var', 'ana', 'csp_baslik_var', 21, 361, False),
-    ('xxss', 'X-XSS-Protection var', 'ana', 'xxss_var', round(0.19 * 361), 361, True),
-    ('hic', 'Hiç güvenlik başlığı yok', 'tum', 'hic_baslik_yok_2016', 465, 1274, False),
-    ('xfo', 'X-Frame-Options var', 'tum', 'xfo_var', 153, 1274, False),
-    ('xcto', 'X-Content-Type-Options var', 'tum', 'xcto_var', round(0.07 * 1274), 1274, True),
-    ('hsts', 'HSTS var (HTTPS kullananlarda)', 'tum_https', 'hsts_var', round(0.21 * 287), 287, True),
-]
 
 
 def wilson(k: int, n: int, z: float = 1.959964) -> tuple[float, float]:
@@ -227,30 +210,7 @@ def main() -> None:
            f'CSP\'si olan {len(csp_sites)} sitede hata bayrakları (paydası bu siteler):', '', flags.to_markdown(index=False), '',
            'Uygulanan politikanın kaynağı: ' + ', '.join(f'{k} {v}' for k, v in src.items()) + '.', '']
 
-    # 5. Comparison with 2016
-    tum = pd.concat([ana, alt])
-    layers = {'ana': ana, 'tum': tum, 'tum_https': tum[to_bool(tum['https']) == True]}  # noqa: E712
-    comp = []
-    for key, label, layer, col, k16, n16, approx in BASE_2016:
-        d = layers[layer]
-        v = to_bool(d[col]).dropna()
-        k, n = int(v.sum()), int(len(v))
-        p1, p2 = k16 / n16, k / n
-        pool = (k16 + k) / (n16 + n)
-        z = (p2 - p1) / math.sqrt(pool * (1 - pool) * (1 / n16 + 1 / n))
-        p = 2 * stats.norm.sf(abs(z))
-        comp.append({'karsilastirma': label, 'katman_2026': layer, 'oran_2016': f'{100 * p1:.1f} ({k16}/{n16}{", yaklaşık" if approx else ""})',
-                     'oran_2026': f'{100 * p2:.1f} ({k}/{n})', 'fark_puan': round(100 * (p2 - p1), 1), 'z': round(z, 2), 'p': p})
-    cdf = pd.DataFrame(comp)
-    cdf['p_holm'] = holm(cdf['p'].tolist())
-    cdf.to_csv(a.out / 'karsilastirma_2016.csv', index=False, encoding='utf-8-sig')
-    md += ['## 5. Kısa ve Tatlı (2016) ile karşılaştırma (iki oran z testi, Holm)', '',
-           cdf.assign(p=cdf['p'].map(lambda x: f'{x:.2e}'), p_holm=cdf['p_holm'].map(lambda x: f'{x:.2e}')).to_markdown(index=False), '',
-           'Katmanlar: `ana` = ana sayfalar (2016\'nın 361 portal paydasına karşılık), `tum` = ana sayfa + bağlantılı alt alanlar '
-           '(2016\'nın 1 274 alt alan paydasına karşılık), `tum_https` = bunlardan HTTPS sunanlar. '
-           '"yaklaşık" işaretli 2016 sayıları yayımlanan yüzdeden geri hesaplanmıştır.', '']
-
-    # 6. Sensitivity: HSTS read from the final response (MDN Observatory's rule)
+    # 5. Sensitivity: HSTS read from the final response (MDN Observatory's rule)
     if 'hsts_son_var' in ana.columns:
         sens = []
         for base, alt_col, label in (('hsts_var', 'hsts_son_var', 'HSTS var'), ('hsts_dogru', 'hsts_son_dogru', 'HSTS doğru (≥6 ay)'), ('hsts_guclu', 'hsts_son_guclu', 'HSTS güçlü')):
@@ -263,7 +223,7 @@ def main() -> None:
                              'son_yanit': fmt_pct(int(y.sum()), len(d)), 'yalniz_v1': b, 'yalniz_son': c, 'p_mcnemar_kesin': p})
         sdf = pd.DataFrame(sens)
         sdf.to_csv(a.out / 'duyarlilik_hsts.csv', index=False, encoding='utf-8-sig')
-        md += ['## 6. Duyarlılık: HSTS\'nin okunduğu yanıt', '',
+        md += ['## 5. Duyarlılık: HSTS\'nin okunduğu yanıt', '',
                'v1, HSTS\'yi `https://<alan>/` isteğinin ilk HTTPS yanıtından okur (kullanıcının alan adını yazdığı ilk bağlantı). '
                'MDN HTTP Observatory son yanıtı kullanır. Aynı siteler iki tanımla kodlandı; fark kesin McNemar testiyle sınandı.', '',
                sdf.assign(p_mcnemar_kesin=sdf['p_mcnemar_kesin'].map(lambda x: '<0.0001' if x < 0.0001 else f'{x:.4f}')).to_markdown(index=False), '']

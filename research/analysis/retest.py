@@ -15,7 +15,7 @@ from pathlib import Path
 BINARY = [
     'https_erisilir', 'http_https_yonlenir', 'hsts_var', 'hsts_dogru', 'hsts_guclu',
     'clickjacking_korumasi', 'xcto_dogru', 'referrer_dogru', 'permissions_var',
-    'csp_var', 'xxss_var', 'hic_baslik_yok_2016',
+    'csp_var', 'xxss_var',
 ]
 CATEGORICAL = ['csp_sinif']
 
