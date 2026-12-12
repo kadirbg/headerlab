@@ -66,6 +66,34 @@ uygulanan CSP politikası bulunan 139 ana sayfanın tamamında Google CSP Evalua
 başlıklar ise 30 sitelik bir doğrulama örnekleminde MDN HTTP Observatory ile karşılaştırılmıştır
 (`validation/`).
 
+### Ölçüt sürümü
+
+`criteria/` klasörü, veri toplanmadan önce 17 Ekim 2026’da dondurulan ölçüt seti v1’i
+uygulamaktadır. Sonraki her değişiklik tarihi ve gerekçesiyle aşağıda listelenmiştir.
+Çalışmada HeaderLab’in A–F notu değil, kural tabanlı sınıflar raporlanmaktadır.
+
+### Ölçüt değişiklikleri
+
+| Tarih | Değişiklik | Gerekçe |
+| --- | --- | --- |
+| 2026-10-17 | v1 donduruldu | Veri toplanmadan önce |
+| 2026-10-19 | C1: `'strict-dynamic'` bulunan politikalarda `data:` H3 hatası sayılmaz | Tarayıcılar `'strict-dynamic'` altında şema kaynaklarını dikkate almaz. v1 bunu `*`, `https:`, `http:` ve riskli alan adları için zaten belirtiyordu |
+| 2026-10-19 | C2: Betik kuralı yalnızca `'none'` olan politika *etkili* sınıfının “nonce ya da hash” koşulunu karşılar | Bu politikada hiçbir betik çalışamaz |
+| 2026-10-25 | C3: Erişim sınıfları `ok`, `engellendi` (400, 403, 406, 429 ya da bot doğrulama sayfası), `ulasilamadi` (yanıt yok) ve `hata` olarak ayrıldı. Yalnızca `ok` sayfalar kodlanır, koruma hiçbir zaman aşılmaya çalışılmaz | Pilot taramada bot doğrulama sayfalarının koruma hizmetinin kendi başlıklarıyla döndüğü görüldü |
+| 2026-10-25 | C4: Son adresi sitenin kayıtlı alan adı dışında kalan sayfa `alan_disi` olarak işaretlenir. Bu alt alan adları alt alan adı oranlarına katılmaz | Pilot taramada bir alt alan adı başka bir alan adına yönlendi |
+| 2026-10-25 | C5: Ana taramadan sonra ana sayfa erişimi `ok` olmayan, bir alt alan adında ağ düzeyinde hata alan ya da ISS filtre sayfasına yönlendirilen siteler bir kez daha ölçülür (`--only-file`). İkinci ölçüm esas alınır (`classify --merge`) | Ana taramada yaklaşık 10 dakika süren ad çözümleme (DNS) hataları |
+| 2026-10-25 | C6: Alan adı iki şemada da HTTP yanıtı vermezse `www.<alan adı>` ölçülür (`www_yedek`) | Bazı sitelerin yalın alan adı için DNS kaydı yok. Örneklem `www` içeren CrUX kaynaklarından geliyor |
+| 2026-10-25 | C7: Bir yönlendirme zincirinde ayarlanan çerezler aynı zincirin sonraki isteklerinde gönderilir (Domain ve Secure dikkate alınır, zincirler arasında çerez tutulmaz) | DDoS korumaları çerez ayarlayıp aynı adrese yönlendiriyor. Çerez gönderilmezse zincir döngüye giriyor |
+| 2026-10-25 | C8: ISS filtre sayfasıyla yanıt verdiğinde ya da istek bu sayfayı sunan adrese bağlandığında erişim sınıfı `iss_filtresi` olur, sayfa kodlanmaz | Ana taramada tarama hattının ISS’si bazı siteleri filtreliyordu |
+| 2026-10-25 | Sonucu C6–C8 ile değişebilecek siteler bir kez daha ölçüldü (`ana-1c`) ve `ana-1b`’den sonra birleştirildi | C6–C8’i yalnızca etkilenen sitelere uygulamak |
+| 2026-10-25 | Tarama aracı Chrome’un sayfa açma istek başlıklarını (`Sec-Fetch-*`, `Upgrade-Insecure-Requests`) gönderir. User-Agent yine tarama aracını belirtir | Ziyaretçinin aldığı yanıtı ölçmek |
+| 2026-12-11 | C9: `http://` isteği bir `https://` adresine yönlendirildiğinde `http_https_yonlenir` doğru kabul edilir. HTTPS sayfasının ardından açılıp açılmadığı `https_erisilir` ile ölçülür. Yalnızca `http://` isteğinde ad çözümleme hatası alınırsa gösterge boş bırakılır (ölçülemedi) | Ana taramanın gözden geçirilmesi. Altı site HTTPS’e yönlendirdiği halde zincirdeki HTTPS adımı hata vermiş, birkaç saniye sonra yapılan doğrudan HTTPS isteği ise başarılı olmuştu (doğrulama örneklemindeki bir site için MDN HTTP Observatory de aynı sonucu veriyor). İki site C5’teki ad çözümleme hatası aralığına denk geldi |
+| 2026-12-11 | C10: Tarayıcının kabul etmediği bir sertifikayla (süresi dolmuş, kendinden imzalı ya da alan adıyla uyuşmayan) alınan yanıt sayfa sayılmaz. Eksik ara sertifika durumunda yanıt sayılmaya devam eder, çünkü tarayıcılar eksik ara sertifikayı kendileri tamamlar | Gözden geçirme. Süresi dolmuş bir sertifika nedeniyle bir barındırma paneli giriş sayfası sitenin HTTPS ana sayfası olarak kodlanmıştı. Bir site, sertifikası uyuşmayan bir adres üzerinden ilgisiz bir alan adına yönleniyordu |
+| 2026-12-11 | C11: Sitenin `https://` isteğinde kendinden imzalı sertifika alınırsa site `iss_filtresi` olarak işaretlenir | Gözden geçirme. Bir site HTTPS’te kendinden imzalı sertifika, HTTP’de erişim engeli sayfası döndürmüştü ve engel sayfası site gibi kodlanmıştı |
+| 2026-12-11 | C12: 200 durum koduyla dönen bot doğrulama sayfaları gövdelerinin SHA-256 özetiyle listelenir (`CHALLENGE_BODIES`) ve `engellendi` sayılır. Listedeki her sayfa içeriğine ya da doğrulama sayfasının sabit şablonuna bakılarak kontrol edilmiştir (`classify.ts` içindeki açıklamalar) | Gözden geçirme. Üç site ve altı alt alan adı, sitenin sayfası yerine bir betik doğrulama sayfasından kodlanmıştı (bir DDoS koruma sayfası, bir Akamai Bot Manager ara sayfası, bir F5 bot koruma sayfası) |
+| 2026-12-11 | C13: Başlık adıyla başlayan CSP değeri tarayıcıların ayrıştırdığı gibi ayrıştırılır (ilk kural yok sayılır) | Gözden geçirme. İki sayfa değer olarak `Content-Security-Policy: frame-ancestors …` gönderiyordu. Ortak ayrıştırıcı bu öneki kaldırıp tarayıcıların uygulamadığı bir korumayı saymıştı |
+| 2026-12-11 | Yüzdeler yarımlarda yukarı yuvarlanır (31,25 → 31,3) | Gözden geçirme. Python’un varsayılan biçimlendirmesi tam yarımları çift sayıya yuvarlıyordu |
+
 ## English
 
 The website (`src/`) and this folder share one CSP parser (`src/lib/csp-evaluator.ts`)
